@@ -235,12 +235,12 @@ User question → sanitizeQuestion() → retriever(s).invoke()
 
 **List all collections:**
 ```bash
-curl -s http://localhost:8000/api/v1/collections | jq -r '.[].name'
+curl -s http://localhost:8000/api/v2/tenants/default_tenant/databases/default_database/collections | jq -r '.[].name'
 ```
 
 **Delete a collection:**
 ```bash
-curl -X DELETE http://localhost:8000/api/v1/collections/csv_old_data
+curl -X DELETE http://localhost:8000/api/v2/tenants/default_tenant/databases/default_database/collections/csv_old_data
 ```
 
 **Reset everything (wipe all data):**

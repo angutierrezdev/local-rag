@@ -2,25 +2,21 @@ services:
   # ChromaDB vector database
   # Client connects using tenant and database configured via .env (e.g., CHROMA_TENANT, CHROMA_DATABASE)
   chroma:
-    image: chromadb/chroma:0.5.23
+    # Chroma 1.x serves only the v2 API (/api/v1/* returns 410).
+    # Clients must use chromadb@^3 (JS). Persistence path comes from /config.yaml (persist_path: /data).
+    image: chromadb/chroma:1.5.9
     container_name: chroma-db
     ports:
       - "8000:8000"
     volumes:
-      - chroma-data:/data
+      - chroma-data-v1:/data
     networks:
       - default
       - dactil-network
-    environment:
-      - ALLOW_RESET=true
-      - IS_PERSISTENT=TRUE
-      - PERSIST_DIRECTORY=/data
-      - CHROMA_SERVER_HOST=${CHROMA_SERVER_HOST:-0.0.0.0}
-      - CHROMA_SERVER_HTTP_PORT=${CHROMA_SERVER_HTTP_PORT:-8000}
-      # Note: CHROMA_TENANT and CHROMA_DATABASE are client-side configs in .env
-      # The server creates tenants/databases dynamically via API calls
+    # Note: CHROMA_TENANT and CHROMA_DATABASE are client-side configs in .env
     healthcheck:
-      test: ["CMD", "curl", "-f", "${CHROMA_HEALTHCHECK_URL}"]
+      # The 1.x image ships no curl/wget; probe the v2 heartbeat with bash /dev/tcp
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -50,8 +46,11 @@ services:
     restart: unless-stopped
 
 volumes:
-  chroma-data:
+  # New volume for the 1.x storage format; the old 0.5.23 `chroma-data` volume is left untouched
+  chroma-data-v1:
 
 networks:
+  # Shared with dactil-answers and clients-api; create once with Clients/docker-network-setup.sh
   dactil-network:
-    driver: bridge
+    external: true
+    name: dactil-network

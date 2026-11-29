@@ -31,7 +31,8 @@ class PatchedChroma extends Chroma {
     const collection = await this.ensureCollection();
 
     const queryOptions: Record<string, unknown> = {
-      queryEmbeddings: query,
+      // chromadb@3 expects one embedding per query: number[][]
+      queryEmbeddings: [query],
       nResults: k,
     };
     // Only include `where` if a filter is actually provided
@@ -56,7 +57,7 @@ class PatchedChroma extends Chroma {
           pageContent: firstDocuments[i] ?? "",
           metadata: firstMetadatas[i] ?? {},
         }),
-        firstDistances[i],
+        firstDistances[i] ?? 0,
       ]);
     }
     return results;
@@ -357,8 +358,9 @@ export async function listCollections(): Promise<string[]> {
   const configService = ConfigService.getInstance(import.meta.url);
   const config = configService.getConfig();
   const { url, tenant, database } = config.chroma;
-  const params = new URLSearchParams({ tenant, database });
-  const response = await fetch(`${url}/api/v1/collections?${params}`);
+  const response = await fetch(
+    `${url}/api/v2/tenants/${encodeURIComponent(tenant)}/databases/${encodeURIComponent(database)}/collections`
+  );
   if (!response.ok) {
     throw new Error(`Failed to list collections: ${response.status} ${response.statusText}`);
   }
