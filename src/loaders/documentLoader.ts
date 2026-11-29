@@ -92,7 +92,12 @@ async function extractTextViaOCR(dataBuffer: Buffer): Promise<string> {
 
   console.log(`[OCR] Starting OCR on ${pdf.numPages} pages...`);
   const langPath = path.resolve(process.cwd(), "tessdata");
-  const worker = await createWorker("eng", 1, { langPath });
+  // Without an errorHandler, tesseract.js rethrows worker failures inside an event
+  // listener, which crashes the process instead of rejecting the awaited call.
+  const worker = await createWorker("eng", 1, {
+    langPath,
+    errorHandler: (err: unknown) => console.error("[OCR] Tesseract worker error:", err),
+  });
   let fullText = "";
 
   try {
