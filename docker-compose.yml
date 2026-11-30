@@ -36,7 +36,7 @@ services:
       - WATCH_POLLING=true
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
       - OLLAMA_MODEL=${OLLAMA_MODEL}
-      - OLLAMA_EMBEDDING_MODEL=${OLLAMA_EMBEDDING_MODEL:-mxbai-embed-large}
+      - OLLAMA_EMBEDDING_MODEL=${OLLAMA_EMBEDDING_MODEL:-bge-m3}
       - CHROMA_URL=http://chroma-db:8000
       - CHROMA_TENANT=${CHROMA_TENANT:-default_tenant}
       - CHROMA_DATABASE=${CHROMA_DATABASE:-default_database}

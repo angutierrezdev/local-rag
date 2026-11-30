@@ -21,9 +21,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pathToFileURL(
 ).href;
 
 // Text splitter for handling large documents that exceed embedding context length.
-// mxbai-embed-large has a 512-token context window (~2048 chars for English, but
-// OCR / dense text can tokenize much more heavily). 500 chars ≈ 125 tokens gives a
-// comfortable safety margin while still producing coherent chunks.
+// bge-m3 (multilingual) has an 8192-token window, but small chunks keep retrieval
+// precise. 500 chars ≈ 125 tokens also leaves margin for OCR / dense text, which
+// can tokenize much more heavily.
 const textSplitter = new RecursiveCharacterTextSplitter({
   chunkSize: 500,  // Characters per chunk
   chunkOverlap: 50, // Overlap between chunks for context continuity
@@ -333,6 +333,10 @@ export async function loadDocuments(filePath: string): Promise<Document[]> {
   const fileType = detectFileType(filePath);
   console.log(`Detected file type: ${fileType}`);
 
+  return withDocumentHeader(await loadByType(filePath, fileType), filePath);
+}
+
+async function loadByType(filePath: string, fileType: SupportedFileType): Promise<Document[]> {
   switch (fileType) {
     case "csv":
       return loadCsv(filePath);
@@ -345,4 +349,31 @@ export async function loadDocuments(filePath: string): Promise<Document[]> {
     default:
       throw new Error(`Unsupported file type: ${fileType}`);
   }
+}
+
+/**
+ * Human-readable document title from a file path: NFC-normalized basename
+ * without extension, with `_` / `-` turned into spaces.
+ * "Licenciatura_en_Arquitectura.pdf" → "Licenciatura en Arquitectura".
+ */
+export function documentTitle(filePath: string): string {
+  return path
+    .basename(filePath, path.extname(filePath))
+    .normalize("NFC")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Prefixes every chunk with its document title (contextual chunk header).
+ * Chunks rarely repeat the document's subject ("9 semestres" never says
+ * "Arquitectura"), so without it, a question that names the document ranks
+ * every other chunk that does mention it higher.
+ */
+export function withDocumentHeader(documents: Document[], filePath: string): Document[] {
+  const header = `Documento: ${documentTitle(filePath)}\n`;
+  return documents.map(
+    (doc) => new Document({ pageContent: header + doc.pageContent, metadata: doc.metadata })
+  );
 }
