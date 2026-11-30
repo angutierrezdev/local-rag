@@ -8,6 +8,7 @@ import type { EmbeddingsInterface } from "@langchain/core/embeddings";
 import path from "path";
 // Import types and utilities
 import { getDirname } from "./utils/esm.js";
+import { repairMojibake } from "./utils/text.js";
 import { ConfigService } from "./config.js";
 // Import validation and document loading functions
 import { validateFilePath } from "./validation.js";
@@ -286,9 +287,7 @@ export async function getRetriever(filePath?: string, clientId?: string) {
   const fileType = detectFileType(validatedPath);
   const fileName = path.basename(validatedPath, path.extname(validatedPath));
   // Sanitize the file-based suffix with lowercase normalization
-  const sanitizedSuffix = `${fileType}_${fileName}`
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "_");
+  const sanitizedSuffix = sanitizeName(`${fileType}_${fileName}`);
   // Sanitize the clientId (userId) without lowercasing, to preserve its original casing
   const sanitizedClientId = clientId
     ? clientId.replace(/[^a-zA-Z0-9_]/g, "_")
@@ -384,6 +383,20 @@ export async function getRetrieverByCollectionName(collectionName: string) {
   console.log(`Connecting to collection: ${collectionName}`);
   const vectorStore = await PatchedChroma.fromExistingCollection(embeddings, chromaConfig);
   return vectorStore.asRetriever({ k: 50, searchType: "similarity" });
+}
+
+/**
+ * Lowercase, accent-free, `[a-z0-9_]` only. Mojibake is repaired and diacritics
+ * stripped first, so "Guía" becomes "guia" whether the filename arrives NFC, NFD
+ * (macOS) or double-encoded. Before, each broken accent became extra "_"
+ * ("gui__a_exies", DF-15b).
+ */
+export function sanitizeName(name: string): string {
+  return repairMojibake(name)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_");
 }
 
 /**
