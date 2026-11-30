@@ -16,7 +16,7 @@ Retrieval-Augmented Generation (RAG) combines:
 - 🚀 **Fully Local**: Runs completely offline using Ollama
 - 📊 **Vector Search**: ChromaDB for semantic similarity search
 - 🤖 **LLM Powered**: LLaMA 3.2 (or any Ollama model) for answers
-- 🧠 **Smart Embeddings**: `mxbai-embed-large` for document embeddings
+- 🧠 **Smart Embeddings**: `bge-m3` for document embeddings
 - 📄 **Multi-Format**: CSV, PDF (text + OCR), DOCX/DOC, TXT
 - 🔍 **OCR Support**: Automatically falls back to Tesseract OCR for scanned / image-based PDFs
 - 🗂️ **Multi-Tenant Collections**: Each `{clientId}/{file}` gets its own isolated ChromaDB collection
@@ -33,7 +33,7 @@ Retrieval-Augmented Generation (RAG) combines:
 - **Ollama models**:
   ```bash
   ollama pull llama3.2
-  ollama pull mxbai-embed-large
+  ollama pull bge-m3
   ```
 
 ## Quick Start
@@ -188,7 +188,7 @@ cp .env.example .env
 |----------|---------|-------------|
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
 | `OLLAMA_MODEL` | `llama3.2` | LLM model for answering |
-| `OLLAMA_EMBEDDING_MODEL` | `mxbai-embed-large` | Embedding model |
+| `OLLAMA_EMBEDDING_MODEL` | `bge-m3` | Embedding model |
 | `CHROMA_URL` | `http://localhost:8000` | ChromaDB server URL |
 | `CHROMA_TENANT` | `default_tenant` | ChromaDB tenant |
 | `CHROMA_DATABASE` | `default_database` | ChromaDB database |
@@ -256,7 +256,7 @@ docker compose down -v && docker compose up -d chroma
 | `ResponseError: input length exceeds context length` | Chunk size is already set to 500 chars; if still occurring lower `maxBudgetPerBatch` in `vector.ts` |
 | ChromaDB connection refused | Run `docker compose up -d chroma` |
 | Ollama connection refused | Run `ollama serve` |
-| Models not found | `ollama pull llama3.2 && ollama pull mxbai-embed-large` |
+| Models not found | `ollama pull llama3.2 && ollama pull bge-m3` |
 | Slow first run | Normal — embeddings are computed and stored; subsequent runs use the cache |
 | OCR produces garbled text | Increase render scale in `extractTextViaOCR` (`scale: 2.0` → `3.0`) |
 | Module resolution errors | Node.js 20.19+ required: `node --version` |

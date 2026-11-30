@@ -60,7 +60,7 @@ export class ConfigService {
         baseUrl: this.getOptional("OLLAMA_BASE_URL", "http://localhost:11434"),
         model: this.getOptional(
           "OLLAMA_EMBEDDING_MODEL",
-          "mxbai-embed-large"
+          "bge-m3"
         ),
       },
       chroma: {

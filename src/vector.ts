@@ -113,7 +113,7 @@ async function retryWithBackoff<T>(
  * model's context window regardless of how large or small individual chunks are.
  *
  * @param maxBudgetPerBatch - Budget per request in the unit returned by `sizeOf`
- *   (default: 8000 chars — conservative for mxbai-embed-large's ~512-token window)
+ *   (default: 8000 chars — sized for the original 512-token mxbai-embed-large; safe for bge-m3)
  * @param sizeOf            - Function that returns the "size" of a document for
  *   budget purposes. Defaults to character count. Swap in a real token-counter
  *   (e.g. via `tiktoken` or `@langchain/core`) for more precise control.
