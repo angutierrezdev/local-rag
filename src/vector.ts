@@ -8,18 +8,18 @@ import type { EmbeddingsInterface } from "@langchain/core/embeddings";
 import path from "path";
 // Import types and utilities
 import { getDirname } from "./utils/esm.js";
-import { repairMojibake } from "./utils/text.js";
+import { collectionNameFor } from "./utils/collection-name.js";
 import { ConfigService } from "./config.js";
 // Import validation and document loading functions
 import { validateFilePath } from "./validation.js";
-import { loadDocuments, detectFileType, KNOWN_FILE_TYPES } from "./loaders/documentLoader.js";
+import { loadDocuments } from './loaders/document-loader.js';
 
 /**
  * Patched Chroma class that fixes the "Invalid where clause" error.
  * The base class always sends `where: {}` even when no filter is provided,
  * which newer ChromaDB versions reject.
  */
-class PatchedChroma extends Chroma {
+export class PatchedChroma extends Chroma {
   async similaritySearchVectorWithScore(
     query: number[],
     k: number,
@@ -122,7 +122,7 @@ async function retryWithBackoff<T>(
  *   Increase only if the embedding service supports parallel requests.
  * @param maxRetries        - Retry attempts per batch on transient failures (default: 3).
  */
-async function addDocumentsInBatches(
+export async function addDocumentsInBatches(
   store: PatchedChroma,
   documents: Document[],
   maxBudgetPerBatch = 8000,
@@ -281,21 +281,8 @@ export async function getRetriever(filePath?: string, clientId?: string) {
   // Validate file path to prevent directory traversal attacks
   const validatedPath = validateFilePath(docPath, allowedBaseDir);
 
-  // Derive the collection name from the file path (no document loading yet)
-  // Format: {clientId}_{fileType}_{fileName} or {fileType}_{fileName} if no clientId
-  // This ensures multi-tenant isolation: each client's files get separate collections
-  const fileType = detectFileType(validatedPath);
-  const fileName = path.basename(validatedPath, path.extname(validatedPath));
-  // Sanitize the file-based suffix with lowercase normalization
-  const sanitizedSuffix = sanitizeName(`${fileType}_${fileName}`);
-  // Sanitize the clientId (userId) without lowercasing, to preserve its original casing
-  const sanitizedClientId = clientId
-    ? clientId.replace(/[^a-zA-Z0-9_]/g, "_")
-    : null;
-  const collectionName = (sanitizedClientId
-    ? `${sanitizedClientId}_${sanitizedSuffix}`
-    : sanitizedSuffix
-  ).substring(0, 63); // ChromaDB collection name limit
+  // Format: {clientId}_{fileType}_{fileName} — each client's files get separate collections
+  const collectionName = collectionNameFor(validatedPath, clientId);
 
   console.log(`Using collection: ${collectionName}`);
   console.log(`Source file: ${validatedPath}`);
@@ -385,66 +372,7 @@ export async function getRetrieverByCollectionName(collectionName: string) {
   return vectorStore.asRetriever({ k: 50, searchType: "similarity" });
 }
 
-/**
- * Lowercase, accent-free, `[a-z0-9_]` only. Mojibake is repaired and diacritics
- * stripped first, so "Guía" becomes "guia" whether the filename arrives NFC, NFD
- * (macOS) or double-encoded. Before, each broken accent became extra "_"
- * ("gui__a_exies", DF-15b).
- */
-export function sanitizeName(name: string): string {
-  return repairMojibake(name)
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "_");
-}
-
-/**
- * Extracts the clientId prefix from a ChromaDB collection name.
- *
- * Collection names are formatted as:
- *   - `{clientId}_{fileType}_{fileName}` (with clientId)
- *   - `{fileType}_{fileName}`             (without clientId)
- *
- * Returns `null` when the name has no clientId prefix (i.e. it starts
- * directly with a known file type followed by `_`).
- *
- * @param collectionName - The full ChromaDB collection name
- * @returns The clientId string, or null if none is present
- */
-export function extractClientId(collectionName: string): string | null {
-  for (const fileType of KNOWN_FILE_TYPES) {
-    // No clientId: name starts with "{fileType}_"
-    if (collectionName.startsWith(`${fileType}_`)) {
-      return null;
-    }
-    // Has clientId: name contains "_{fileType}_" somewhere after position 0
-    const marker = `_${fileType}_`;
-    const idx = collectionName.indexOf(marker);
-    if (idx > 0) {
-      return collectionName.substring(0, idx);
-    }
-  }
-  // No known file-type segment found — treat as standalone
-  return null;
-}
-
-/**
- * Returns all collection names from `allCollections` that share the same clientId.
- * Includes the originally selected collection.
- *
- * @param clientId      - The clientId prefix to match
- * @param allCollections - Full list of collection names from ChromaDB
- * @returns Filtered list of collection names belonging to that clientId
- */
-export function getCollectionsByClientId(
-  clientId: string,
-  allCollections: string[]
-): string[] {
-  return allCollections.filter(
-    (name) => extractClientId(name) === clientId
-  );
-}
+export { sanitizeName, extractClientId, getCollectionsByClientId } from "./utils/collection-name.js";
 
 // Allow running this file directly to setup the vector database
 if (import.meta.url === `file://${process.argv[1]}`) {
