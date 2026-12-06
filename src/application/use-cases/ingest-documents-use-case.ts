@@ -43,30 +43,33 @@ export class IngestDocumentsUseCase {
         clientId: request.clientId,
       });
 
-      // Load documents
+      const collectionName =
+        request.collectionName ??
+        this.multiTenancyPolicy.generateCollectionName(request.filePath, request.clientId);
+
+      // Re-ingesting would duplicate every chunk: an existing collection is kept as is
+      const existingCount = await this.vectorStore.getCollectionSize(collectionName);
+      if (existingCount > 0) {
+        this.logger.info("Collection already populated — skipping ingestion", {
+          collectionName,
+          documentCount: existingCount,
+        });
+        return new IngestResponse(collectionName, 0, Date.now() - startTime, request.clientId);
+      }
+
       const documents = await this.documentLoader.load(request.filePath);
 
       if (documents.length === 0) {
         throw new Error("No documents extracted from file");
       }
 
-      // Apply multi-tenancy isolation
-      const collectionName = request.collectionName
-        ? this.multiTenancyPolicy.generateCollectionName(
-            request.clientId || "default",
-            request.collectionName
-          )
-        : this.multiTenancyPolicy.generateCollectionName(
-            request.clientId || "default",
-            "documents"
-          );
-
       // Add metadata to documents
       const enhancedDocuments = documents.map((doc) => ({
         ...doc,
         metadata: {
           ...doc.metadata,
-          clientId: request.clientId,
+          // Chroma rejects undefined metadata values
+          ...(request.clientId ? { clientId: request.clientId } : {}),
           sourceFile: request.filePath,
           ingestedAt: new Date().toISOString(),
         },

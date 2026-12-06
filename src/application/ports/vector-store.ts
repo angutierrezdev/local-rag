@@ -6,9 +6,10 @@
 import type { Document } from "@langchain/core/documents";
 
 export interface SearchOptions {
+  /** Max documents returned across all searched collections (default 5) */
   limit?: number;
-  minScore?: number;
-  includeMetadata?: boolean;
+  /** Collections to search; omitted or empty searches every collection */
+  collectionNames?: string[];
 }
 
 export interface IVectorStore {

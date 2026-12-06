@@ -11,8 +11,11 @@ import { AskQuestionRequest } from '../../application/dto/ask-question-request.j
 import { AskQuestionResponse } from '../../application/dto/ask-question-response.js';
 import { Question } from "../../domain/entities/question.js";
 import { RagResponse } from "../../domain/entities/rag-response.js";
+import { MultiTenancyPolicy } from "../../domain/domain-services/multi-tenancy-policy.js";
 
 export class AskQuestionUseCase {
+  private multiTenancyPolicy = new MultiTenancyPolicy();
+
   constructor(
     private languageModel: ILanguageModel,
     private vectorStore: IVectorStore,
@@ -42,6 +45,7 @@ export class AskQuestionUseCase {
       const retrievalStartTime = Date.now();
       const documents = await this.vectorStore.search(question.text, {
         limit: 5,
+        collectionNames: await this.collectionsFor(request.clientId),
       });
       const retrievalTime = Date.now() - retrievalStartTime;
 
@@ -84,6 +88,21 @@ export class AskQuestionUseCase {
       });
       throw error;
     }
+  }
+
+  /**
+   * A client only searches its own collections. Without a clientId (local CLI)
+   * every collection is searched. A client with no collections is an error.
+   */
+  private async collectionsFor(clientId?: string): Promise<string[] | undefined> {
+    if (!clientId) return undefined;
+    const owned = (await this.vectorStore.listCollections()).filter((name) =>
+      this.multiTenancyPolicy.belongsToClient(name, clientId)
+    );
+    if (owned.length === 0) {
+      throw new Error(`No collections found for client ${clientId}`);
+    }
+    return owned;
   }
 
   private buildContext(question: string, documents: any[]): string {

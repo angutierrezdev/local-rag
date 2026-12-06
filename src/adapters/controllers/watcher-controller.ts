@@ -138,11 +138,7 @@ export class WatcherController {
     });
 
     try {
-      const request = new IngestRequest(
-        item.filePath,
-        item.clientId,
-        `documents_${Date.now()}`
-      );
+      const request = new IngestRequest(item.filePath, item.clientId);
       await this.ingestDocumentsUseCase.execute(request);
 
       this.logger.info("File ingestion completed", {

@@ -10,22 +10,26 @@ import type { IConfiguration } from '../../application/ports/configuration.js';
 
 export class OllamaEmbeddingsGateway implements IEmbeddings {
   private embeddings: OllamaEmbeddings;
-  private embeddingDimension = 384; // Default for nomic-embed-text
+  private readonly baseUrl: string;
+  private readonly model: string;
+  // Known after the first embedding (bge-m3: 1024)
+  private embeddingDimension = 0;
 
+  /**
+   * Uses the configured embedding model (OLLAMA_EMBEDDING_MODEL, default bge-m3).
+   * It must match the model the existing Chroma collections were built with.
+   */
   constructor(
-    private configuration: IConfiguration,
+    configuration: IConfiguration,
     private logger: ILogger
   ) {
-    const baseUrl = this.configuration.getOllamaBaseUrl();
+    ({ baseUrl: this.baseUrl, model: this.model } = configuration.get("embeddings"));
 
-    this.embeddings = new OllamaEmbeddings({
-      baseUrl,
-      model: "nomic-embed-text",
-    });
+    this.embeddings = new OllamaEmbeddings({ baseUrl: this.baseUrl, model: this.model });
 
     this.logger.debug("OllamaEmbeddingsGateway initialized", {
-      baseUrl,
-      model: "nomic-embed-text",
+      baseUrl: this.baseUrl,
+      model: this.model,
     });
   }
 
@@ -36,6 +40,7 @@ export class OllamaEmbeddingsGateway implements IEmbeddings {
       });
 
       const result = await this.embeddings.embedQuery(text);
+      this.embeddingDimension = result.length;
       return result;
     } catch (error) {
       this.logger.error("Error embedding text", error as Error);
@@ -50,6 +55,7 @@ export class OllamaEmbeddingsGateway implements IEmbeddings {
       });
 
       const results = await this.embeddings.embedDocuments(texts);
+      if (results.length > 0) this.embeddingDimension = results[0].length;
       return results;
     } catch (error) {
       this.logger.error("Error embedding texts", error as Error);
@@ -64,9 +70,9 @@ export class OllamaEmbeddingsGateway implements IEmbeddings {
   getModelInfo(): Record<string, any> {
     return {
       type: "ollama",
-      model: "nomic-embed-text",
+      model: this.model,
       dimension: this.embeddingDimension,
-      baseUrl: this.configuration.getOllamaBaseUrl(),
+      baseUrl: this.baseUrl,
     };
   }
 
