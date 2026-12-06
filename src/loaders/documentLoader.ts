@@ -11,6 +11,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { createWorker } from "tesseract.js";
 import * as pdfjsLib from "pdfjs-dist";
 import type { RestaurantReview } from "../types.js";
+import { repairMojibake } from "../utils/text.js";
 
 // Point pdfjs at the exact worker bundled with the installed package version so
 // the API and worker versions always match (mismatched versions crash OCR).
@@ -352,13 +353,12 @@ async function loadByType(filePath: string, fileType: SupportedFileType): Promis
 }
 
 /**
- * Human-readable document title from a file path: NFC-normalized basename
- * without extension, with `_` / `-` turned into spaces.
+ * Human-readable document title from a file path: the basename without
+ * extension, mojibake repaired, NFC-normalized, with `_` / `-` turned into spaces.
  * "Licenciatura_en_Arquitectura.pdf" → "Licenciatura en Arquitectura".
  */
 export function documentTitle(filePath: string): string {
-  return path
-    .basename(filePath, path.extname(filePath))
+  return repairMojibake(path.basename(filePath, path.extname(filePath)))
     .normalize("NFC")
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
