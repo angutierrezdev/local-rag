@@ -20,6 +20,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    # The watcher restarts with Docker, so its database must too
+    restart: unless-stopped
 
   # Folder watcher service - monitors the API drive folder and auto-ingests new files
   watcher:
